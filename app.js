@@ -1,6 +1,7 @@
 // 儲存待辦事項與主題的 localStorage 鍵名
 const STORAGE_KEY = "todo-list-items";
 const THEME_KEY = "todo-theme";
+const FILTER_KEY = "todo-filter";
 
 // 取得頁面上的主要元素
 const todoForm = document.getElementById("todo-form");
@@ -190,6 +191,7 @@ if (todoForm && todoInput) {
 filterButtons.forEach(function (button) {
   button.addEventListener("click", function () {
     currentFilter = button.dataset.filter;
+    localStorage.setItem(FILTER_KEY, currentFilter);
 
     filterButtons.forEach(function (filterButton) {
       const isActive = filterButton === button;
@@ -200,6 +202,19 @@ filterButtons.forEach(function (button) {
     renderTodos();
   });
 });
+
+// 依 localStorage 載入篩選條件，無效值會安全回退成全部
+function initializeFilter() {
+  const savedFilter = localStorage.getItem(FILTER_KEY);
+  const validFilters = ["all", "active", "completed"];
+  currentFilter = validFilters.includes(savedFilter) ? savedFilter : "all";
+
+  filterButtons.forEach(function (button) {
+    const isActive = button.dataset.filter === currentFilter;
+    button.classList.toggle("active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  });
+}
 
 // 切換深色模式並把使用者的選擇存進 localStorage
 if (themeToggle) {
@@ -212,4 +227,5 @@ if (themeToggle) {
 
 // 頁面載入時先套用主題並繪製清單
 initializeTheme();
+initializeFilter();
 renderTodos();
