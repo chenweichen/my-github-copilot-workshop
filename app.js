@@ -1,5 +1,6 @@
-// 儲存待辦事項的 localStorage 鍵名
+// 儲存待辦事項與主題的 localStorage 鍵名
 const STORAGE_KEY = "todo-list-items";
+const THEME_KEY = "todo-theme";
 
 // 取得頁面上的主要元素
 const todoForm = document.getElementById("todo-form");
@@ -7,34 +8,43 @@ const todoInput = document.getElementById("todo-input");
 const todoList = document.getElementById("todo-list");
 const emptyMessage = document.getElementById("empty-message");
 const pendingCount = document.getElementById("pending-count");
+const themeToggle = document.getElementById("theme-toggle");
+const themeIcon = document.getElementById("theme-icon");
+const themeLabel = document.getElementById("theme-label");
+const filterButtons = document.querySelectorAll(".filter-button");
 
 // 從 localStorage 載入待辦事項
 let todos = loadTodos();
 
-// 送出表單時新增待辦事項
-if (todoForm && todoInput) {
-  todoForm.addEventListener("submit", function (event) {
-    event.preventDefault();
+// 目前篩選條件: all、active 或 completed
+let currentFilter = "all";
 
-    // 移除輸入內容前後的空白，空白輸入不建立項目
-    const text = todoInput.value.trim();
-    if (text === "") {
-      todoInput.focus();
-      return;
-    }
+// ---------- 深色模式 ----------
 
-    todos.push({
-      id: String(Date.now()) + Math.random().toString(16).slice(2),
-      text: text,
-      completed: false
-    });
+// 套用主題並更新切換按鈕的圖示、文字與無障礙狀態
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const isDark = theme === "dark";
 
-    todoInput.value = "";
-    saveTodos();
-    renderTodos();
-    todoInput.focus();
-  });
+  themeIcon.textContent = isDark ? "☀️" : "🌙";
+  themeLabel.textContent = isDark ? "淺色模式" : "深色模式";
+  themeToggle.setAttribute("aria-pressed", String(isDark));
 }
+
+// 優先讀取使用者手動選擇的主題，沒有時跟隨作業系統
+function initializeTheme() {
+  const savedTheme = localStorage.getItem(THEME_KEY);
+
+  if (savedTheme === "light" || savedTheme === "dark") {
+    applyTheme(savedTheme);
+    return;
+  }
+
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  applyTheme(prefersDark ? "dark" : "light");
+}
+
+// ---------- 資料存取 ----------
 
 // 載入 localStorage 中儲存的待辦事項
 function loadTodos() {
@@ -61,15 +71,48 @@ function saveTodos() {
   }
 }
 
-// 依照待辦資料重新繪製清單
-function renderTodos() {
-  if (!todoList || !emptyMessage || !pendingCount) {
-    return;
+// ---------- 篩選與繪製 ----------
+
+// 依照目前篩選條件取得要顯示的待辦事項
+function getVisibleTodos() {
+  if (currentFilter === "active") {
+    return todos.filter(function (todo) {
+      return !todo.completed;
+    });
   }
 
-  todoList.replaceChildren();
+  if (currentFilter === "completed") {
+    return todos.filter(function (todo) {
+      return todo.completed;
+    });
+  }
 
-  todos.forEach(function (todo) {
+  return todos;
+}
+
+// 依照篩選結果取得清單為空時的提示文字
+function getEmptyMessage() {
+  if (todos.length === 0) {
+    return "還沒有任何待辦事項,新增一個吧!";
+  }
+
+  if (currentFilter === "active") {
+    return "太棒了,沒有未完成的事項!";
+  }
+
+  if (currentFilter === "completed") {
+    return "還沒有已完成的事項。";
+  }
+
+  return "還沒有任何待辦事項,新增一個吧!";
+}
+
+// 依照待辦資料與篩選條件重新繪製清單
+function renderTodos() {
+  todoList.replaceChildren();
+  const visibleTodos = getVisibleTodos();
+
+  visibleTodos.forEach(function (todo) {
     const item = document.createElement("li");
     item.className = "todo-item" + (todo.completed ? " completed" : "");
 
@@ -105,15 +148,68 @@ function renderTodos() {
     todoList.appendChild(item);
   });
 
-  // 清單為空時顯示提示文字
-  emptyMessage.classList.toggle("hidden", todos.length > 0);
+  // 顯示篩選後對應的空清單提示
+  emptyMessage.textContent = getEmptyMessage();
+  emptyMessage.classList.toggle("hidden", visibleTodos.length > 0);
 
-  // 顯示尚未完成的待辦數量
+  // 未完成數量永遠使用全部待辦事項，不受篩選影響
   const unfinishedCount = todos.filter(function (todo) {
     return !todo.completed;
   }).length;
   pendingCount.textContent = "未完成:" + unfinishedCount + " 項";
 }
 
-// 初次開啟頁面時繪製待辦清單
+// ---------- 操作行為 ----------
+
+// 送出表單時新增待辦事項
+if (todoForm && todoInput) {
+  todoForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    // 移除輸入內容前後的空白，空白輸入不建立項目
+    const text = todoInput.value.trim();
+    if (text === "") {
+      todoInput.focus();
+      return;
+    }
+
+    todos.push({
+      id: String(Date.now()) + Math.random().toString(16).slice(2),
+      text: text,
+      completed: false
+    });
+
+    todoInput.value = "";
+    saveTodos();
+    renderTodos();
+    todoInput.focus();
+  });
+}
+
+// 切換篩選條件並更新按鈕選中樣式
+filterButtons.forEach(function (button) {
+  button.addEventListener("click", function () {
+    currentFilter = button.dataset.filter;
+
+    filterButtons.forEach(function (filterButton) {
+      const isActive = filterButton === button;
+      filterButton.classList.toggle("active", isActive);
+      filterButton.setAttribute("aria-pressed", String(isActive));
+    });
+
+    renderTodos();
+  });
+});
+
+// 切換深色模式並把使用者的選擇存進 localStorage
+if (themeToggle) {
+  themeToggle.addEventListener("click", function () {
+    const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(nextTheme);
+    localStorage.setItem(THEME_KEY, nextTheme);
+  });
+}
+
+// 頁面載入時先套用主題並繪製清單
+initializeTheme();
 renderTodos();
