@@ -13,6 +13,7 @@ const themeToggle = document.getElementById("theme-toggle");
 const themeIcon = document.getElementById("theme-icon");
 const themeLabel = document.getElementById("theme-label");
 const filterButtons = document.querySelectorAll(".filter-button");
+const clearCompletedButton = document.getElementById("clear-completed");
 
 // 從 localStorage 載入待辦事項
 let todos = loadTodos();
@@ -158,6 +159,12 @@ function renderTodos() {
     return !todo.completed;
   }).length;
   pendingCount.textContent = "未完成:" + unfinishedCount + " 項";
+
+  // 清除已完成按鈕依已完成的待辦事項數量顯示或隱藏
+  const completedCount = todos.filter(function (todo) {
+    return todo.completed;
+  }).length;
+  clearCompletedButton.hidden = completedCount === 0;
 }
 
 // ---------- 操作行為 ----------
@@ -222,6 +229,30 @@ if (themeToggle) {
     const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     applyTheme(nextTheme);
     localStorage.setItem(THEME_KEY, nextTheme);
+  });
+}
+
+// 確認後清除所有已完成的待辦事項
+if (clearCompletedButton) {
+  clearCompletedButton.addEventListener("click", function () {
+    const completedCount = todos.filter(function (todo) {
+      return todo.completed;
+    }).length;
+
+    if (completedCount === 0) {
+      return;
+    }
+
+    const confirmed = window.confirm("確定要清除所有已完成的待辦事項嗎？此操作無法復原。");
+    if (!confirmed) {
+      return;
+    }
+
+    todos = todos.filter(function (todo) {
+      return !todo.completed;
+    });
+    saveTodos();
+    renderTodos();
   });
 }
 
